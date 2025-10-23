@@ -1,0 +1,19 @@
+---
+title: "Math 115 Jamovi Labs"
+format:
+  html:
+    embed-resources: true
+editor: source
+---
+
+[J Lab 1: Introduction to Jamovi](JLab1.html)
+
+[J Lab 2: Exploring Data with Jamovi](JLab2.html)
+
+[J Lab 3: Linear Regression with Jamovi](JLab3.html)
+
+[J Lab 4: Inference for proportions](JLab4.html)
+
+[J Lab 5: Inference for contingency tables and inference for a single mean](JLab5.html)
+
+[J Lab 6: Inference for comparing means](JLab6.html)

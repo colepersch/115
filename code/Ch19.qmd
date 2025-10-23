@@ -1,0 +1,389 @@
+---
+title: "Inference: Single Mean"
+subtitle: |
+  | IMS2 Ch. 19 
+  | Math 115
+author: "Yurk"
+format: 
+  revealjs:
+    theme: beige
+    df-print: paged
+    embed-resources: true
+editor: source
+metadata:
+    license: CC BY-SA
+---
+
+## Cherry Blossom 10 Mile
+
+<!-- Useful: https://quarto.org/docs/presentations/revealjs/ -->
+
+<!-- this, too: https://quarto.org/docs/authoring/markdown-basics.html -->
+
+```{r}
+#| include: false
+#| echo: false
+
+library(tidyverse)
+library(infer)
+library(openintro)
+library(cherryblossom)
+```
+
+```{r}
+#| include: false
+#| echo: false
+data(run17)
+set.seed(1234)
+
+run17 <- run17 |>
+  filter(event == "10 Mile") |>
+  slice_sample(n = 100) |>
+  mutate(time = net_sec/60) |>
+  select(time)
+```
+
+-   The Cherry Blossom Run is an annual 10 mile run in Washington, D.C.
+-   The mean finishing time for all 10-mile runners was 93.29 minutes in 2006. 
+-   Are runners getting faster or slower or staying the same?
+
+## Data:
+
+-   `run17` dataset is available [here](https://www.openintro.org/data/csv/run17.csv)
+-   Random sample of 100 runners from 2017 race
+-   `time` is finishing time in minutes
+
+## Inference
+
+-   Let $\mu$ be the mean finishing time for all runners in 2017
+-   We will estimate the mean using a confidence interval
+-   We will also test the following hypotheses:
+    -   $H_0: \mu = 93.29$
+    -   $H_A: \mu \neq 93.29$
+
+## EDA:
+
+```{r}
+#| include: true
+#| echo: false
+#| fig-cap: "Histrogram showing distribution of 10-mile finish times."
+
+run17 |>
+  ggplot(aes(time)) +
+  geom_histogram(binwidth = 6) +
+  labs(x = "finish time") +
+  xlim(50, 140) +
+  theme_minimal()
+```
+
+```{r}
+#| include: false
+#| echo: false
+
+run17 |>
+  summarize(n = n(),
+            mean = mean(time),
+            sd = sd(time),
+            min = min(time),
+            max = max(time))
+```
+
+|  n  | mean  |  sd   |  min  |  max   |
+|:---:|:-----:|:-----:|:-----:|:------:|
+| 100 | 99.02 | 17.93 | 53.27 | 139.07 |
+
+## SE vs Sample SD
+
+-   The sample standard deviation measures the *finish times* vary from person to person (within the sample)
+-   The standard error measures how the *mean finish time* varies from sample to sample (from the same population)
+-   To make inferences, we need to understand how the *statistic* (mean finish time) varies from sample to sample
+-   Since we cannot measure the SE directly, we will estimate it using a formula or bootstrapping
+
+## Bootstrapping
+
+-   We can use bootstrapping to approximate the variability in the means
+-   Resample (with replacement) from the sample data to create many new samples
+-   Calculate the mean for each new sample
+-   Variability in the bootstrapped means approximates the variability of the sampling distribution
+
+```{r}
+#| include: false
+#| echo: false
+
+library(infer)
+run_boot <- run17 |>
+  specify(response = time) |>
+  generate(reps = 1000, type = "bootstrap") |>
+  calculate(stat = "mean")
+```
+
+------------------------------------------------------------------------
+
+```{r}
+#| include: true
+#| echo: false
+#| fig-cap: "Histrogram showing 1,000 bootstrapped means."
+
+run_boot |>
+  ggplot(aes(stat)) +
+  geom_histogram(binwidth = 0.5) +
+  labs(x = "bootstrapped mean of finish times") +
+  theme_minimal()
+```
+
+## Variability in the data vs variability of the mean
+
+::: columns
+::: {.column width="50%"}
+```{r}
+#| include: true
+#| echo: false
+#| fig-cap: "Histrogram showing distribution of 10-mile finish times."
+
+run17 |>
+  ggplot(aes(time)) +
+  geom_histogram(binwidth = 6) +
+  labs(x = "finish time") +
+  xlim(50, 140) +
+  theme_minimal() +
+  theme(axis.text=element_text(size=20),
+        axis.title=element_text(size=24))
+```
+
+```{r}
+#| include: false
+#| echo: false
+
+run17 |>
+  summarize(sd_data = sd(time))
+```
+
+-  The sample standard deviation is $s = 17.93$ minutes
+
+:::
+
+::: {.column width="50%"}
+```{r}
+#| include: true
+#| echo: false
+#| fig-cap: "Histrogram showing 1,000 bootstrapped means on the same horizontal axis."
+
+run_boot |>
+  ggplot(aes(stat)) +
+  geom_histogram(binwidth = 0.5) +
+  labs(x = "bootstrapped mean of finish times") +
+  xlim(50, 140) +
+  theme_minimal() +
+  theme(axis.text=element_text(size=20),
+        axis.title=element_text(size=24))
+```
+
+```{r}
+#| include: false
+#| echo: false
+
+run_boot |>
+  summarize(se_means = sd(stat))
+```
+
+-  The standard error of the means is $SE = 1.78$ minutes
+
+:::
+:::
+
+<!-- ## Bootstrap SE Confidence Interval for the Mean -->
+
+<!-- -   If bootstrap distribution is approximately symmetric and bell-shaped, we can calculate a confidence interval using the bootstrap SE -->
+<!-- -   A 95% bootstrap SE confidence interval for the mean finish time is $$ \begin{array}{rcl}\bar{x} \pm 1.96\times SE &=& 99.0 \pm 1.96\times1.78\\ &=& 99.0\pm3.49\end{array}$$ -->
+<!-- -   Thus, we are 95% confident that the mean finish time in 2017 is between 95.51 and 102.49 minutes -->
+
+## Bootstrap Percentile Confidence Interval for the Mean
+
+
+
+
+-   We can use the bootstrap distribution to calculate a bootstrap percentile confidence interval for the mean
+-   The 95% bootstrap percentile confidence interval is between the 2.5th and 97.5th percentiles of the bootstrapped means
+
+----
+
+
+```{r}
+#| include: true
+#| echo: false
+#| fig-cap: "1,000 bootstrapped means with dashed lines at 2.5% and 97.5% percentiles."
+
+source("code/jamferi_functions.R")
+
+runmean <- run17 |>
+  summarize(mean = mean(time)) |>
+  pull(mean)
+
+run_boot %>% 
+    singleMean_bootPlot(runmean, dotHist = "histogram", confLevel = 95, ciType = "bootperc", plotCI = TRUE)
+```
+
+-   A 95% bootstrap percentile CI for mean finish time: (95.53, 102.55)
+
+```{r}
+#| include: false
+#| echo: false
+
+run_boot |>
+  summarize(ci_lo = quantile(stat, 0.025),
+            ci_hi = quantile(stat, 0.975))
+```
+
+## Mathematical Model for Distribution of Means
+
+::: callout-note
+## Central Limit Theorem for Sample Mean
+
+When the following conditions are met, the sampling distribution of $\bar{x}$ from for samples of size $n$ from a population with mean $\mu$ and standard deviation $\sigma$ will be approximately normal with mean = $\mu$ and standard error $$SE=\frac{\sigma}{\sqrt{n}}$$
+
+1.  Independent observations
+2.  Normality: when sample is small, sample observations must come from a normally distributed population. When sample is large, this condition can be relaxed.
+:::
+
+------------------------------------------------------------------------
+
+We can use this rule of thumb for the normality check:
+
+-   If $n<30$ and their are no clear outliers, then we usually assume the data come from a nearly normal distribution to satisfy the condition.
+-   If $n\geq30$ and there are no particularly extreme outliers, then we usually assume the sampling distribution of $\bar{x}$ is nearly normal, even if the underlying population distribution is not
+
+------------------------------------------------------------------------
+
+```{r}
+#| include: true
+#| echo: false
+#| fig-cap: "Histrogram showing distribution of 10-mile finish times."
+
+run17 |>
+  ggplot(aes(time)) +
+  geom_histogram(binwidth = 6) +
+  labs(x = "finish time") +
+  xlim(50, 140) +
+  theme_minimal()
+```
+
+-   The Cherry Blossom run data satisfy the normality check, since there are 100 ($\geq 30$) observations, and no particularly extreme outliers
+-   The observations are independent, because they come from a simple random sample of finishers
+
+------------------------------------------------------------------------
+
+## T-distribution
+
+-   In order to estimate the SE using the formula, we need to estimate the population standard deviation $\sigma$
+-   The best estimate is the sample standard deviation $s$ $$SE = \frac{\sigma}{\sqrt{n}}\approx\frac{s}{\sqrt{n}}$$
+-   The test statistic for assessing a single mean is $T$ $$T=\frac{\bar{x}-null\,value}{s/\sqrt{n}}$$
+
+## T-Distribution
+
+::: callout-note
+## Mathematical Model for $T$
+
+The $T$ statistic ($T$ score) will have will have a $t$-distribution with $df=n-1$ degrees of freedom if the following conditions are met:
+
+1.  Independent observations
+2.  Large samples with no extreme outliers (use same rule of thumb)
+:::
+
+-   The tails of the $t$-distribution are thicker than the normal distribution due to uncertainty in the SE estimate
+-   This is especially true for smaller samples
+
+------------------------------------------------------------------------
+
+![Comparison of normal distribution and $t$-distributions with different degrees of freedom (IMS2 Figure 19.8).](https://openintrostat.github.io/ims/inference-one-mean_files/figure-html/fig-tDistConvergeToNormalDist-1.png)
+
+## One Sample T-Interval
+
+-   If the conditions are met, we can use the $t$-distribution to calculate a confidence interval, called a **one sample t-interval**
+-   The interval is $$\bar{x}\pm t^{\ast}_{df}\times \frac{s}{\sqrt{n}}$$
+-   The value of $t^{\ast}_{df}$ depends on the confidence level and degrees of freedom
+
+------------------------------------------------------------------------
+
+-   For the Cherry Blossom run finish times, $df=100-1=99$
+-   For a 95% CI, $t^{\ast}_{99}$ is the value such that 95% of the area under the $t$-distribution with 99 degrees of freedom is between $-t^{\ast}_{99}$ and $t^{\ast}_{99}$
+-   Using the Randomize module in Jamovi we find that $t^{\ast}_{99}=1.98$
+-   Thus the 95% confidence interval is $$99.02\pm 1.98\times \frac{17.93}{\sqrt{100}}$$
+
+```{r}
+#| include: false
+#| echo: false
+
+qt(0.975, df = 99)
+```
+
+## Comparison of Confidence Intervals
+
+| Type                    |     95% CI      |
+|-------------------------|:---------------:|
+| One sample $t$-interval | (95.46, 102.56) |
+| Bootstrap percentile    | (95.53, 102.55) |
+
+## One Sample T-Test
+
+-   If the conditions are met, we can use the $t$-distribution to conduct a hypothesis test
+-   Recall that we want to determine of the average finish time is different than it was in 2006 (93.29 min)
+    -   $H_0: \mu = 93.29$
+    -   $H_A: \mu \neq 93.29$
+
+------------------------------------------------------------------------
+
+-   The $T$-statistic is $$\begin{array}{lcr}T &=& \frac{\bar{x}-null\,value}{s/\sqrt{n}}\\ &=& \frac{99.02-93.29}{17.93/\sqrt{100}}\\ &=& \frac{99.02-93.29}{1.793}\\ &=& 3.20 \end{array}$$
+
+------------------------------------------------------------------------
+
+-   The p-value is calculated by finding the areas below and above the observed value of $T$ ($\geq3.2$). The two-sided p-value is twice the smaller area.
+-   Since the $t$-distribution is symmetric, the p-value can also be calculated as total area that is $\leq-3.2$ or $\geq3.2$
+-   We can use the *Randomize* module in *Jamovi* to calculate this area
+
+---
+
+
+```{r}
+#| include: true
+#| echo: false
+#| fig-cap: "The $t$-distribution with 99 degrees of freedom. The observed $T$-statistic is 3.2. The p-value is the total area to the left of -3.2 or to the right of 3.2 (small red areas)."
+
+ggplot(data.frame(x = c(-3.5, 3.5)), aes(x)) +
+                stat_function(fun = dt, args = list(df = 99)) +
+    stat_function(fun = dt, args = list(df = 99),
+                                  xlim = c(-3.5, -3.2),
+                                  geom = "area",
+                                  fill = "red",
+                                  alpha = 0.5) +
+    stat_function(fun = dt, args = list(df = 99),
+                                  xlim = c(3.2, 3.5),
+                                  geom = "area",
+                                  fill = "red",
+                                  alpha = 0.5) +
+    theme_classic() +
+    scale_y_continuous(NULL, breaks = NULL) +
+    xlab("") +
+    theme(text = element_text(size = 18))
+
+```
+
+
+-   The resulting p-value is 0.00185
+
+```{r}
+#| include: false
+#| echo: false
+
+2*pt(-3.2, df = 99)
+```
+
+## Conclusion
+
+-   We are able to reject the null hypothesis at the $\alpha = 0.05$ significance level. We conclude that the mean finishing time in 2017 is different than 93.29 minutes (the mean time in 2006)
+
+------------------------------------------------------------------------
+
+-   Note that this result is consistent with the 95% confidence intervals (for example, the one sample t-interval was (95.46, 102.56))
+-   93.29 minutes is not considered a plausible value for the mean based on the CI
+-   We almost always get consistent results between a two-sided hypothesis test with significance level $\alpha$ and a confidence interval with confidence level $(1-\alpha)\times 100 \%$
+-   E.g., if we reject the null hypothesis with $\alpha=0.01$, the null value will not be included as a plausible value in the 99% CI.

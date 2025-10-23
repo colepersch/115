@@ -1,0 +1,318 @@
+---
+title: "Comparing Two Proportions"
+subtitle: |
+  | IMS2 Ch. 17 
+  | Math 115
+author: "Yurk"
+format: 
+  revealjs:
+    theme: beige
+    df-print: paged
+    embed-resources: true
+editor: source
+metadata:
+    license: CC BY-SA
+---
+
+## CPR Study
+
+<!-- Useful: https://quarto.org/docs/presentations/revealjs/ -->
+
+<!-- this, too: https://quarto.org/docs/authoring/markdown-basics.html -->
+
+```{r}
+#| include: false
+#| echo: false
+
+library(tidyverse)
+library(infer)
+library(openintro)
+```
+
+-   Revisit `cpr` data set we explored in Ch. 14, available [here](https://www.openintro.org/data/csv/cpr.csv)
+-   2 variables
+    -   *group*: treatment (received blood thinner) or control (did not)
+    -   *outcome*: died or survived (for at least 24 hours)
+-   90 patients (40 treatment, 50 control, randomly assigned)
+
+## Hypotheses:
+
+-   $H_0$: Blood thinners do not affect survival rate. $p_T-p_C = 0$
+-   $H_A$: Blood thinners affect survival rate. $p_T-p_C \neq 0$
+
+## Data:
+
+| group     | died | survived | total |
+|-----------|:----:|:--------:|------:|
+| control   |  39  |    11    |    50 |
+| treatment |  26  |    14    |    40 |
+| total     |  65  |    25    |    90 |
+
+Difference in proportions of "survived": $$\hat{p}_T-\hat{p}_C=\frac{14}{40}-\frac{11}{50}=0.13$$
+
+## Hypothesis Test Using Random Permutation
+
+
+-   1,000 random permutations simulating true null hypothesis
+-   Values of response (outcome) shuffled each time
+- Calculate difference in proportions for each simulated sample
+
+```{r}
+#| include: false
+#| echo: false
+set.seed(8675390)
+
+library(infer)
+cpr_perm <- cpr |>
+  specify(outcome ~ group, success = "survived") |>
+  hypothesize(null = "independence") |>
+  generate(reps = 1000, type = "permute") |>
+  calculate(stat = "diff in props", order = c("treatment", "control"))
+```
+
+---
+
+```{r}
+#| include: true
+#| echo: false
+#| fig-cap: "Null distribution for difference in proportions that survived (treatment - control). Observed difference in proportions indicated by dashed line."
+
+cpr_perm |>
+  ggplot(aes(stat)) +
+  geom_histogram(bins = 14) +
+  #geom_vline(xintercept = -0.13,
+  #           color = "red", linewidth = 2, linetype = "dashed") +
+  geom_vline(xintercept = 0.13,
+             color = "red", linewidth = 2, linetype = "dashed") +
+  labs(x = "Difference in randomized survival rates (treatment - control)",
+       title = "1,000 differences in randomized proportions") +
+  theme_minimal()
+```
+
+---
+
+- For a two sided test, count the number of simulated differences that are 
+
+  - greater than or equal to the observed difference
+  - less than or equal to the observed difference
+  
+- Double the smaller count and divide by the number of simulations to get the p-value
+-   p-value = $2\times 55/1000 = 0.11$
+
+```{r}
+#| include: false
+#| echo: false
+
+cpr_perm |>
+  summarize(count_extreme = sum(stat >= 0.13))
+```
+
+
+## Mathematical Model for Difference in Proportions
+
+::: callout-note
+## Sampling distribution of $\hat{p}_1-\hat{p}_2$
+
+The sampling distribution of $\hat{p}_1-\hat{p}_2$ based on samples of size $n_1$ and $n_2$ and population proportions $p_1$ and $p_2$ will be approximately normal with mean $p_1-p_2$ and standard error $$SE(\hat{p}_1-\hat{p}_2)=\sqrt{\frac{p_1(1-p_1)}{n_1}+\frac{p_2(1-p_2)}{n_2}}$$\
+if the following technical conditions are met:
+
+1.  Data are independent within and between the two groups (e.g., observations from two independent random samples or from a randomized experiment)
+2.  (**success-failure condition**) At least 10 expected successes and at least 10 expected failures in each group.
+:::
+
+## Hypothesis Test Using Normal Approximation
+
+-   Under the null hypothesis $p_1=p_2$
+-   We use the **pooled** proportion of successes, $\hat{p}_{pool}$ to approximate this common proportion $$\hat{p}_{pool}=\frac{number\, of\, successes}{number\, of\, cases}=\frac{\hat{p}_1n_1+\hat{p}_2n_2}{n_1+n_2}$$
+-   In the CPR example 25 survived out of 90 total cases, so $\hat{p}_{pool}=25/90=0.278$
+
+## Checking Conditions for Hypothesis Test
+
+-   The expected numbers of successes and failures in group 1 are $n_1\hat{p}_{pool}$ and $n_1(1-\hat{p}_{pool})$
+-   In group 2 they are $n_2\hat{p}_{pool}$ and $n_2(1-\hat{p}_{pool})$
+
+------------------------------------------------------------------------
+
+In the CPR example we expect
+
+-   Treatment group
+    -   $0.278\cdot40=11.1$ successes
+    -   $(1-0.278)\cdot40=28.9$ failures
+-   Control group
+    -   $0.278\cdot50=13.9$ successes
+    -   $(1-0.278)\cdot50=36.1$ failures
+
+Since there are at least 10 expected successes and failures in each group a normal approximation of the null distribution is appropriate
+
+## SE for Hypothesis Test Using Normal Approximation
+
+-   We also use the pooled proportion to approximate the SE $$\begin{array}{rcl}SE(\hat{p}_1-\hat{p}_2) & \approx & \sqrt{\frac{\hat{p}_{pool}(1-\hat{p}_{pool})}{n_1}+\frac{\hat{p}_{pool}(1-\hat{p}_{pool})}{n_2}}\\ & = & \sqrt{\hat{p}_{pool}(1-\hat{p}_{pool})\left(\frac{1}{n_1}+\frac{1}{n_2}\right)}\end{array}$$
+-   For the CPR study $$SE\approx \sqrt{0.278\cdot(1-0.278)\left(\frac{1}{40}+\frac{1}{50}\right)}=0.095$$
+
+## Z Score for Two Proportions
+
+-   The hypothesis test using a normal approximation uses the $Z$ score as the test statistic $$Z = \frac{(\hat{p}_1-\hat{p}_2) - 0}{\sqrt{\hat{p}_{pool}(1-\hat{p}_{pool})\left(\frac{1}{n_1}+\frac{1}{n_2}\right)}}$$
+-   Note that the denominator is the SE estimate we saw in the previous slide
+-   When the conditions are met, $Z$ will have a standard normal distribution ($N(0,1)$)
+
+------------------------------------------------------------------------
+
+For the CPR example the Z score is $$Z=\frac{(\hat{p}_T-\hat{p}_C)-0}{SE}=\frac{0.13}{0.095}=1.37$$
+
+## P-value
+
+```{r}
+#| include: true
+#| echo: false
+#| fig-cap: "Standard normal curve with shaded area corresponding to p-value"
+
+obs_stat <- 1.37
+m <- 0
+s <- 1
+
+
+xl <- 3.5 * s
+
+if(abs(obs_stat) > xl)
+    xl <- obsStat
+
+xl <- xl + xl/2
+
+ggplot(data.frame(x = c(-xl, xl)), aes(x)) +
+    stat_function(fun = dnorm, args = list(mean = m, sd = s)) +
+    stat_function(fun = dnorm, args = list(mean = m, sd = s),
+                  xlim = c(obs_stat, xl),
+                  geom = "area",
+                  fill = "red",
+                  alpha = 0.5) +
+    geom_hline(yintercept = 0, color = "black") +
+    stat_function(fun = dnorm, args = list(mean = m, sd = s),
+                  xlim = c(-xl,-obs_stat),
+                  geom = "area",
+                  fill = "red",
+                  alpha = 0.5) +
+    geom_hline(yintercept = 0, color = "black") +
+    #geom_text(data = tibble(x = 0, y = 2, label = "Area = 0.895", size  = 18), aes(x, y, label = label)) + 
+    annotate("text", label = "Area = 0.0853", x = 2.4, y = 0.025, size = 5) +
+    annotate("text", label = "Area = 0.0853", x = -2.4, y = 0.025, size = 5) +
+    theme_classic() +
+    scale_y_continuous(NULL, breaks = NULL) +
+    xlab("") +
+    theme(text = element_text(size = 18))
+```
+
+- The 2-sided p-value twice area under the the standard normal curve that is to the right of $Z = 1.37$
+- p-value = 0.171
+
+```{r}
+#| include: false
+#| echo: false
+
+2*pnorm(-1.37, mean = 0, sd = 1)
+```
+
+------------------------------------------------------------------------
+
+Compare this p-value (0.171) to the one we calculated using random permutation (0.11)
+
+## Bootstrap Percentile Confidence Interval
+
+-   We can calculate a bootstrap percentile 95% confidence interval in much the same way that we did for a single proportion in Ch 12
+-   We think about the two samples (groups) as being our best approximation of the population and resample with replacement (bootstrap) from each group ($n_1$ from group 1, $n_2$ from group 2)
+-   The bootstrap proportions $\hat{p}_{1,boot}$ and $\hat{p}_{2,boot}$ will tend to be centered on $\hat{p}_1$ and $\hat{p}_2$ but will vary between replicates
+
+------------------------------------------------------------------------
+
+-   Calculate difference in bootstrap proportions $\hat{p}_{1,boot}-\hat{p}_{2,boot}$ for each of a large number of replicates (at least 1,000)
+-   95% CI is given by 2.5% to 97.5% percentiles
+
+------------------------------------------------------------------------
+
+Let's compute 1,000 differences in bootstrapped proportions using the CPR data.
+
+```{r}
+#| include: true
+#| echo: false
+
+source("code/jamferi_functions.R")
+
+set.seed(8675309)
+
+cpr_boot <- cpr |>
+  specify(outcome ~ group, success = "survived") |>
+  generate(reps = 1000, type = "bootstrap") |>
+  calculate(stat = "diff in props", order = c("treatment", "control"))
+
+twoProp_bootPlot(cpr_boot, 14/40 - 11/50, dotHist = "histogram", confLevel = 95, ciType = "bootperc")
+```
+
+---
+
+The 95% bootstrap percentile confidence interval for the difference in survival rates (treatment - control) is between -0.0416 and 0.330.
+
+```{r}
+#| include: false
+#| echo: false
+
+cpr_boot |>
+  summarize(ci_lo = quantile(stat, 0.025),
+            ci_hi = quantile(stat, 0.975))
+```
+
+<!-- ## Bootstrap SE Confidence Interval -->
+
+<!-- -   Another way to compute a confidence interval is to use the differences in bootstrapped proportions  -->
+<!-- - We can find the standard error of the bootstrap distribution -->
+<!-- -   For the CPR data this gives us the estimate SE $\approx$ 0.0944 -->
+
+<!-- ```{r} -->
+<!-- #| include: true -->
+<!-- #| echo: true -->
+
+<!-- cpr_boot |> -->
+<!--   summarize(se = sd(stat)) -->
+<!-- ``` -->
+
+<!-- ------------------------------------------------------------------------ -->
+
+<!-- -   This gives us a 95% Bootstrap SE Confidence Interval of $$0.13\pm 1.96\cdot 0.0944$$ -->
+<!-- -   Thus, the 95% confidence interval is between -0.055 and 0.315 -->
+
+## Confidence Interval Using Normal Approximation
+
+-   We can also use a normal approximation to calculate a confidence interval if the technical conditions are met
+-   In this case, we use $\hat{p}_1$ and $\hat{p}_2$ as the best approximations of $p_1$ and $p_2$
+
+## Checking Conditions for Using Normal Approximation for CI
+
+-   In this case, the expected numbers of successes and failures in each group are the same as the counts of successes and failures in the samples
+-   The CPR data satisfy the success-failure condition
+
+## SE for Using Normal Approximation for CI
+
+```{r}
+#| include: false
+#| echo: false
+
+pt <- 14/40
+pc <- 11/50
+nt <- 40
+nc <- 50
+
+se <- sqrt(pt*(1-pt)/nt + pc*(1-pc)/nc)
+```
+
+-   The standard error approximation is $$SE\approx\sqrt{\frac{\hat{p}_1(1-\hat{p}_1)}{n_1}+\frac{\hat{p}_2(1-\hat{p}_2)}{n_2}}$$
+-   For the CPR study $$SE\approx\sqrt{\frac{0.35\cdot(1-0.35)}{40}+\frac{0.22\cdot(1-0.22)}{50}}=0.0955$$
+
+## 95% Confidence Interval
+
+-   Using the normal approximation, the 95% confidence interval for the difference in survival rates is $$0.13\pm 1.96\cdot 0.0955$$
+-   Thus, the 95% confidence interval is between -0.057 and 0.317
+
+## Comparison of 95% Confidence Intervals
+
+| Type                 |    Interval     |
+|----------------------|:---------------:|
+| Bootstrap Percentile | (-0.042, 0.330) |
+| Normal Approximation | (-0.057, 0.317) |
